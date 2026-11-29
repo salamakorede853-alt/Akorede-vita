@@ -111,6 +111,13 @@ jobs:
           upload-artifact: false
           upload-release-assets: false
 
+      - name: Add Android binary and resolved-package evidence to SBOMs
+        if: success()
+        shell: bash
+        run: |
+          python3 scripts/augment_cyclonedx_sbom.py --bom platform-evidence/android/sbom/android-arm64.cyclonedx.json --target android-arm64 --binary-root platform-evidence/android/sbom-inputs/android-arm64 --vcpkg-log android-vcpkg-resolution.log
+          python3 scripts/augment_cyclonedx_sbom.py --bom platform-evidence/android/sbom/android-x86_64.cyclonedx.json --target android-x86_64 --binary-root platform-evidence/android/sbom-inputs/android-x86_64 --vcpkg-log android-vcpkg-resolution.log
+
       - name: Collect Android build evidence
         if: always()
         working-directory: upstream
@@ -291,6 +298,13 @@ jobs:
           output-file: platform-evidence/windows/sbom/windows-x64.cyclonedx.json
           upload-artifact: false
           upload-release-assets: false
+
+      - name: Add Windows binary and resolved-package evidence to SBOM
+        if: success()
+        shell: pwsh
+        run: |
+          vcpkg list | Out-File -Encoding utf8 windows-vcpkg-packages.txt
+          python scripts/augment_cyclonedx_sbom.py --bom platform-evidence/windows/sbom/windows-x64.cyclonedx.json --target windows-x64 --binary-root upstream/build/ci-windows-msvc/bin/Release --vcpkg-list windows-vcpkg-packages.txt
 
       - name: Collect Windows build evidence
         if: always()
