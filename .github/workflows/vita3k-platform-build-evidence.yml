@@ -115,8 +115,9 @@ jobs:
         if: success()
         shell: bash
         run: |
-          python3 scripts/augment_cyclonedx_sbom.py --bom platform-evidence/android/sbom/android-arm64.cyclonedx.json --target android-arm64 --binary-root platform-evidence/android/sbom-inputs/android-arm64 --vcpkg-log android-vcpkg-resolution.log
-          python3 scripts/augment_cyclonedx_sbom.py --bom platform-evidence/android/sbom/android-x86_64.cyclonedx.json --target android-x86_64 --binary-root platform-evidence/android/sbom-inputs/android-x86_64 --vcpkg-log android-vcpkg-resolution.log
+          vcpkg list | tee android-vcpkg-packages.txt
+          python3 scripts/augment_cyclonedx_sbom.py --bom platform-evidence/android/sbom/android-arm64.cyclonedx.json --target android-arm64 --binary-root platform-evidence/android/sbom-inputs/android-arm64 --vcpkg-log android-vcpkg-resolution.log --vcpkg-list android-vcpkg-packages.txt
+          python3 scripts/augment_cyclonedx_sbom.py --bom platform-evidence/android/sbom/android-x86_64.cyclonedx.json --target android-x86_64 --binary-root platform-evidence/android/sbom-inputs/android-x86_64 --vcpkg-log android-vcpkg-resolution.log --vcpkg-list android-vcpkg-packages.txt
 
       - name: Collect Android build evidence
         if: always()
@@ -126,6 +127,7 @@ jobs:
           cp ../android-vcpkg-resolution.log ../platform-evidence/android/ 2>/dev/null || true
           cp ../android-gradle-dependencies.log ../platform-evidence/android/ 2>/dev/null || true
           cp ../android-build.log ../platform-evidence/android/ 2>/dev/null || true
+          cp ../android-vcpkg-packages.txt ../platform-evidence/android/ 2>/dev/null || true
           cp ../evidence-android-submodules.txt ../platform-evidence/android/ 2>/dev/null || true
           git rev-parse HEAD > ../platform-evidence/android/upstream-commit.txt
           git submodule status --recursive > ../platform-evidence/android/submodule-status.txt
