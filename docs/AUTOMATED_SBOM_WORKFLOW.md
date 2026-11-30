@@ -4,7 +4,7 @@ The workflow is dispatched manually from GitHub Actions:
 
 - Workflow: `.github/workflows/vita3k-platform-build-evidence.yml`
 - Upstream: Vita3K commit `c87e12578749d6267be9b0c669904fe22545b170`
-- SBOM format: CycloneDX JSON, generated with Anchore Syft via `anchore/sbom-action`
+- SBOM format: CycloneDX JSON, generated with Anchore Syft via `anchore/sbom-action`, then augmented with verified binary and vcpkg evidence.
 
 ## Reports produced
 
@@ -24,11 +24,26 @@ The original Android and Windows evidence artifacts are also retained separately
 
 ## What each SBOM scans
 
-- Android ARM64: native shared libraries extracted from the APK's `lib/arm64-v8a/` directory.
-- Android x86_64: native shared libraries extracted from the APK's `lib/x86_64/` directory.
-- Windows x64: the built `Vita3K.exe` executable.
+- Android ARM64: native ELF shared libraries extracted from the APK's `lib/arm64-v8a/` directory.
+- Android x86_64: native ELF shared libraries extracted from the APK's `lib/x86_64/` directory.
+- Windows x64: the built Vita3K executable and other PE binaries present in the Release output directory.
 
 The Android reports are deliberately split by ABI rather than scanning the same universal APK twice. Each extracted ABI directory also includes a context manifest containing the upstream commit, APK hash, target ABI, and hashes of the extracted native libraries.
+
+The augmentation step adds a CycloneDX file component for every recognized ELF/PE binary, identified by its SHA-256 digest. It also adds vcpkg package records when package-resolution or installed-package evidence is available. These explicit evidence records prevent a Syft scan that recognizes only the input directory from silently producing an apparently valid but empty report.
+
+## SBOM validation gates
+
+The augmentation step fails the job when:
+
+- the CycloneDX document is missing or has the wrong format;
+- the platform evidence directory is missing;
+- no recognized ELF binary exists for either Android ABI;
+- no recognized PE binary exists for Windows x64;
+- the Windows evidence does not contain a PE-validated `Vita3K.exe`; or
+- the resulting CycloneDX document has no components.
+
+A successful report must therefore contain hashed binary evidence. The number of vcpkg package records is reported separately and may be zero if the build did not provide package-resolution evidence; this does not mean the binary has no dependencies.
 
 ## Third-party licence notices
 
@@ -43,7 +58,7 @@ Each notice directory contains:
 
 ## Scope and limitations
 
-These are **binary-focused preliminary SBOMs**, not proof of a complete dependency graph. Syft may not identify every statically linked library or source-level component from a native executable or shared object. The Android ABI reports enumerate the native shared objects extracted from the APK; statically linked code inside those objects may not appear as separate components. The Windows report scans the executable and may not reveal every static dependency.
+These are **binary-focused preliminary SBOMs**, not proof of a complete dependency graph. A file component records the existence and hash of a binary; it is not a claim that Syft identified every library statically linked into it. Statically linked code inside those objects may not appear as separate components. The Windows report may not reveal every static dependency.
 
 The notice collector is an evidence-gathering utility. It does not determine which files were compiled or shipped, resolve ambiguous licence expressions, prove ownership, or certify legal compliance. Files with embedded notices or unusual names may not be discovered. Android vcpkg package notices are collected only if their installed tree is inside the upstream checkout; the Windows collector explicitly scans the x64 vcpkg installed tree.
 
